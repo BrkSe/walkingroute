@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Yuruyus rotasi ciz, kaydet ve Google Maps, Apple Maps ve Strava GPX olarak disa aktar." />
+    <title>Yuruyus Rotasi</title>
+    <link rel="preconnect" href="https://unpkg.com" />
+    <link rel="preconnect" href="https://tile.openstreetmap.org" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIINfQnnF4IJJ7xVFZV1B1c8PrPD5xQ5D4="
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Yuruyus Rotasi ana ekran">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" role="img">
+              <path d="M15.8 3.8c-3.9 0-7.1 3.1-7.1 7 0 5.4 7.1 12.9 7.1 12.9s7.1-7.5 7.1-12.9c0-3.9-3.2-7-7.1-7Zm0 10a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z" />
+              <path d="M7.3 23.7c-2.4.9-3.8 2-3.8 3.2 0 2.3 5.6 4.2 12.5 4.2s12.5-1.9 12.5-4.2c0-1.2-1.4-2.3-3.8-3.2" />
+              <path d="M10.1 25.7c1.5.5 3.6.8 5.9.8s4.4-.3 5.9-.8" />
+            </svg>
+          </span>
+          <span>Yuruyus Rotasi</span>
+        </a>
+        <button class="primary-action" id="drawToggle" type="button" aria-pressed="true">
+          <span class="icon" data-icon="pen"></span>
+          Rota Ciz
+        </button>
+        <div class="toolbar-group">
+          <button class="icon-button" id="undoPoint" type="button" title="Son noktayi geri al" aria-label="Son noktayi geri al">
+            <span class="icon" data-icon="undo"></span>
+          </button>
+          <button class="icon-button" id="redoPoint" type="button" title="Geri alinan noktayi ekle" aria-label="Geri alinan noktayi ekle">
+            <span class="icon" data-icon="redo"></span>
+          </button>
+        </div>
+        <label class="search-box">
+          <span class="icon" data-icon="search"></span>
+          <input id="routeNameInput" type="text" value="Belgrad Ormani Turu" aria-label="Rota adi" />
+        </label>
+        <button class="export-button" id="googleExport" type="button">
+          <span class="icon" data-icon="google"></span>
+          Google Maps
+        </button>
+        <button class="export-button" id="appleExport" type="button">
+          <span class="icon" data-icon="apple"></span>
+          Apple Maps
+        </button>
+        <button class="export-button" id="stravaExport" type="button">
+          <span class="icon" data-icon="strava"></span>
+          Strava GPX
+        </button>
+        <button class="save-button" id="saveRoute" type="button">
+          <span class="icon" data-icon="save"></span>
+          Kaydet
+        </button>
+      </header>
+
+      <aside class="rail" aria-label="Bolumler">
+        <button class="rail-button active" type="button" title="Harita" aria-label="Harita"><span class="icon" data-icon="map"></span></button>
+        <button class="rail-button" type="button" title="Rotalar" aria-label="Rotalar"><span class="icon" data-icon="route"></span></button>
+        <button class="rail-button" type="button" title="Analiz" aria-label="Analiz"><span class="icon" data-icon="chart"></span></button>
+        <button class="rail-button" type="button" title="Favoriler" aria-label="Favoriler"><span class="icon" data-icon="heart"></span></button>
+        <div class="rail-spacer"></div>
+        <button class="rail-button" type="button" title="Ayarlar" aria-label="Ayarlar"><span class="icon" data-icon="settings"></span></button>
+      </aside>
+
+      <aside class="sidebar">
+        <div class="panel-heading">
+          <h1>Kayitli Rotalar</h1>
+          <button class="small-button" id="newRoute" type="button">
+            <span class="icon" data-icon="plus"></span>
+            Yeni Rota
+          </button>
+        </div>
+        <div class="filters">
+          <select id="routeFilter" aria-label="Rota filtresi">
+            <option value="all">Tumu</option>
+            <option value="short">10 km alti</option>
+            <option value="climb">Yokusu fazla</option>
+          </select>
+          <button class="text-button" id="sortRoutes" type="button">Son guncelleme</button>
+        </div>
+        <div class="route-list" id="routeList"></div>
+        <div class="stats-card">
+          <div class="stats-head">
+            <h2>Rota Istatistikleri</h2>
+            <span>Bu Ay</span>
+          </div>
+          <div class="stats-grid">
+            <div>
+              <small>Toplam Rota</small>
+              <strong id="totalRoutes">0</strong>
+            </div>
+            <div>
+              <small>Toplam Mesafe</small>
+              <strong id="totalDistance">0 km</strong>
+            </div>
+            <div>
+              <small>Toplam Yokus</small>
+              <strong class="green" id="totalAscent">0 m</strong>
+            </div>
+            <div>
+              <small>Toplam Inis</small>
+              <strong class="coral" id="totalDescent">0 m</strong>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="map-wrap">
+        <div id="map" aria-label="Rota haritasi"></div>
+        <div class="map-tools" aria-label="Harita araclari">
+          <button class="map-tool active" id="locateUser" type="button" title="Konumuma git" aria-label="Konumuma git">
+            <span class="icon" data-icon="navigation"></span>
+          </button>
+          <button class="map-tool" id="fitRoute" type="button" title="Rotayi ortala" aria-label="Rotayi ortala">
+            <span class="icon" data-icon="target"></span>
+          </button>
+          <button class="map-tool danger" id="clearRoute" type="button" title="Rotayi temizle" aria-label="Rotayi temizle">
+            <span class="icon" data-icon="trash"></span>
+          </button>
+        </div>
+        <div class="map-hint" id="mapHint">Haritaya tiklayarak rota noktasi ekle. Surukleyerek noktalari duzenle.</div>
+      </main>
+
+      <aside class="inspector">
+        <div class="inspector-head">
+          <div>
+            <h2 id="activeRouteName">Belgrad Ormani Turu</h2>
+            <span id="pointCount">0 nokta</span>
+          </div>
+          <button class="icon-button" id="downloadJson" type="button" title="GeoJSON indir" aria-label="GeoJSON indir">
+            <span class="icon" data-icon="download"></span>
+          </button>
+        </div>
+        <div class="metric-grid">
+          <div class="metric">
+            <span>Mesafe</span>
+            <strong id="distanceKm">0.00 km</strong>
+          </div>
+          <div class="metric">
+            <span>Yokus</span>
+            <strong class="green" id="ascentM">0 m</strong>
+          </div>
+          <div class="metric">
+            <span>Inis</span>
+            <strong class="coral" id="descentM">0 m</strong>
+          </div>
+          <div class="metric">
+            <span>Sure</span>
+            <strong id="durationText">0 dk</strong>
+          </div>
+        </div>
+        <section class="elevation-section">
+          <div class="section-title">
+            <h3>Yukselti Profili</h3>
+            <span id="elevationRange">Min 0 m · Maks 0 m</span>
+          </div>
+          <canvas id="elevationChart" width="640" height="220"></canvas>
+        </section>
+        <section class="points-section">
+          <div class="section-title">
+            <h3>Rota Noktalari</h3>
+            <span id="pointSummary">Baslamak icin haritaya tikla</span>
+          </div>
+          <ol id="pointsList"></ol>
+        </section>
+        <div class="inspector-actions">
+          <button class="secondary-button" id="addCurrentLocation" type="button">
+            <span class="icon" data-icon="crosshair"></span>
+            Konum Ekle
+          </button>
+          <button class="danger-button" id="downloadKml" type="button">
+            <span class="icon" data-icon="file"></span>
+            KML Indir
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
